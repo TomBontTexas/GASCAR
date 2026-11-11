@@ -9,9 +9,18 @@
 try { if (location.hostname === "tombonttexas.github.io" && !sessionStorage.getItem("visitCounted-gascar")) { sessionStorage.setItem("visitCounted-gascar", "1"); fetch("https://abacus.jasoncameron.dev/hit/tombonttexas-github-io/gascar").catch(function () {}); } } catch (e) {}</script>
 </head>
 <body>
+<script>
+/* Refresh Now: fetch the app's files fresh first, so the reload doesn't come back from the
+   browser's cache (GitHub Pages lets it keep them 10 minutes) still running the old version. */
+function refreshNow() {
+  var files = ["./", "index.html", "version.js", "data.js", "app.js", "style.css"];
+  Promise.all(files.map(function (f) { return fetch(f, { cache: "reload" }).catch(function () {}); }))
+    .then(function () { location.reload(); });
+}
+</script>
 <div id="updateBanner" class="update-banner" hidden>
   <span id="updateBannerText"></span>
-  <button onclick="location.reload()">Refresh Now</button>
+  <button onclick="refreshNow()">Refresh Now</button>
 </div>
 <header class="topbar">
   <h1>🏁 Galactic Association for Spaceship Competitive Astro-Racing</h1>
