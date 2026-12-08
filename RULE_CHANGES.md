@@ -17,6 +17,14 @@ applicable), the current value in use, and where it lives in the code.
 
 ---
 
+### 2026-12-08 — Fix: three app bugs found by comparing against the Warp Space: GASCAR v11 manuscript
+Reviewing the app against the published v11 manuscript's Circus Astralis rules (pp. 25-34) turned up three places the app's numbers diverged from the written rule. All three are implementation bugs, not rule changes -- the manuscript's numbers were already correct.
+- **Damage Control ignored the Fixed Damage/Repair option.** "Optional Fixed Damage and Repair Values" (p.26) replaces the 1D6 in *both* Damage and Damage Control with a flat value (4) when a course turns that option on. The app's attack-damage roll already did this; its Damage Control repair roll always rolled a real 1D6 regardless of the course's setting. Now both honor it.
+- **Fumble Chart "Tier x N HP" used the wrong Tier.** The Fumble Chart (rolls 11, 13-20) scales HP damage by a Leg's own rolled Tier (2-10, from "Determine Leg Tiers," 2D5) -- not a ship's Division/build Tier (1-4, a completely different number used only for construction points and crew-size flavor). The app's Fumble damage was reading the ship's Division Tier instead of the Leg's, significantly under- (or occasionally over-) dealing this damage. Now it reads the Leg's own Tier.
+- **An undocumented -1 Gear penalty on failed obstacle checks.** Both a failed wreck/occupied-hex Control check and hitting an asteroid also dropped the ship's Gear by 1 in the app. Neither "Entering an Occupied Hex" nor the asteroid-collision rule (pp.29-30) mentions any Gear change -- only stopping and damage. Removed; both now only stop/damage the ship as written.
+- **Testing:** new `tests/rules_match_pdf_test.html` (7 checks covering all three fixes plus regressions for the unflagged behavior), full 41-file suite re-run clean.
+- **Where:** `resolveTurn()` (Damage Control), `applyFumbleAffect()` (Fumble HP), `applyEncounter()` (obstacle/asteroid Gear) in `app.js`.
+
 ### 2026-10-10 — Fix: asteroid placement could still land right next to the starting formation
 - **Bug:** the 2026-10-09 fix for this same problem excluded a hexPos *range* per lane, but the starting line is a staggered diagonal across lanes (each lane's start hex is only 1 hex further along than the one inside it), not a straight hexPos band. A hex just past that range in one lane could still be hex-adjacent to a ship starting in the lane right next to it, so an asteroid could still spawn touching the formation.
 - **Current value:** placement now keeps every asteroid at least 3 real hexes (true cube-coordinate distance, not a per-lane hexPos range) from every ship's actual starting hex, across every lane.

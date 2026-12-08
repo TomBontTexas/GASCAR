@@ -1508,7 +1508,10 @@ function applyFumbleAffect(race, p, a, T, log) {
   const course = getCourse(race.courseId);
   const car = race.legState.cars[p.id];
   if (a.type === "hp") {
-    const dmg = Math.max(0, carTier(carDivision(p)) * a.tierMult - carStats(p).armor);
+    // The Fumble Chart's "Tier x N HP" means the Leg's OWN rolled Tier (2-10,
+    // see "Determine Leg Tiers" / rollLeg()) -- not the ship's Division/build
+    // Tier (1-4), which is a different, unrelated number.
+    const dmg = Math.max(0, race.legState.leg.tier * a.tierMult - carStats(p).armor);
     applyDamage(race, p, dmg, log);
   } else if (a.type === "loseHexes") {
     T.movement = Math.max(0, T.movement - a.amount);
@@ -1591,16 +1594,19 @@ function resolveTurn(race, p, choices) {
   const log = [];
 
   // 0. Damage Control: offered at the start of the Leg, before Gear/Movement.
-  // Repairs 1D6 + Damage Control HP (never above max HP) in exchange for
-  // forgoing this Leg's attack.
+  // Repairs 1D6 (or the flat value under the Fixed Damage/Repair option --
+  // it replaces the 1D6 in BOTH Damage and Damage Control, see "Optional
+  // Fixed Damage and Repair Values") + Damage Control HP (never above max
+  // HP) in exchange for forgoing this Leg's attack.
   if (choices.damageControl) {
     car.attackedThisLeg = true;
-    const dcRoll = rollD(GDATA.DIE_SIDES);
+    const dcRoll = course.flatDamage ? 4 : rollD(GDATA.DIE_SIDES);
     const dcBonus = stats.damageControl + stats.crewEngineer;
     const dcSign = dcBonus < 0 ? `- ${-dcBonus}` : `+ ${dcBonus}`;
     const healed = Math.max(0, dcRoll + dcBonus);
     p.hp = Math.min(p.maxHp, p.hp + healed);
-    log.push(`Dmg Ctrl: 1d6 ${dcSign} = ${dcRoll} ${dcSign} = ${healed} HP repaired. ${p.hp}/${p.maxHp}`);
+    const dieLabel = course.flatDamage ? "4 (flat)" : "1d6";
+    log.push(`Dmg Ctrl: ${dieLabel} ${dcSign} = ${dcRoll} ${dcSign} = ${healed} HP repaired. ${p.hp}/${p.maxHp}`);
   }
 
   // 1. Gear shift (at most one level) and movement roll.
@@ -1699,8 +1705,7 @@ function applyEncounter(race, p, id, opts) {
       // An asteroid can't be argued past with a Control check -- it's a dead
       // stop, every time, and costs 2 HP ignoring Armor (see RULE_CHANGES.md
       // 2026-10-09). A wreck, below, is Control-checkable like a live racer.
-      p.gear = Math.max(0, p.gear - 1);
-      t.log.push(`Stops short of the asteroid field; drops to Gear ${p.gear}.`);
+      t.log.push(`Stops short of the asteroid field.`);
       applyDamage(race, p, 2, t.log);
       t.halt = true;
       return;
@@ -1709,8 +1714,7 @@ function applyEncounter(race, p, id, opts) {
       const ob = rollCheck(stats.control + stats.crewPilot, t.net, t.tn);
       t.log.push(...controlCheckLine(`Obstacle check (${participantLabel(occ)})`, ob, stats, t.checkSources));
       if (!ob.success) {
-        p.gear = Math.max(0, p.gear - 1);
-        t.log.push(`Stops short of the obstacle; drops to Gear ${p.gear}.`);
+        t.log.push(`Stops short of the obstacle.`);
         t.halt = true;
         return;
       }

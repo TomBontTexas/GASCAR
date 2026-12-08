@@ -1,0 +1,113 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head>
+<body>
+<div id="view"></div>
+<pre id="testresult">pending</pre>
+<script src="file:///D:/Dropbox/Home/Games/GASCAR/webapp/version.js"></script>
+<script src="file:///D:/Dropbox/Home/Games/GASCAR/webapp/data.js"></script>
+<script src="file:///D:/Dropbox/Home/Games/GASCAR/webapp/app.js"></script>
+<script>
+try {
+const lines = []; function check(n, c) { lines.push((c ? "PASS" : "FAIL") + " - " + n); }
+window.alert = () => {}; window.confirm = () => true;
+
+function setup(flatDamage) {
+  rollD = s => 1 + Math.floor(Math.random() * s);
+  STATE.shipClasses = []; STATE.crewmen = []; STATE.ships = []; STATE.courses = []; STATE.race = null;
+  App.setShipyardAddDivision("Comet"); App.addShipClass(); const cls = STATE.shipClasses[0]; cls.thrust = 3; cls.control = 20; cls.armor = 0;
+  App.addCrewman(); const c = STATE.crewmen[0]; c.pilot = 20; c.gunner = 5; c.engineer = 0;
+  App.addShip(); const sh = STATE.ships[0]; App.updateShip(sh.id, "classId", cls.id); App.updateShip(sh.id, "crewmanId", c.id);
+  STATE.courses.push({ id: "c1", name: "T", division: "Comet", lanes: 6, innerHexes: 50, laps: 9, legMode: "tier", flatDamage: !!flatDamage });
+  STATE._raceSetupCourse = "c1"; STATE._raceSetupShips = [sh.id]; STATE._draftNpcs = [];
+  App.beginRace(); App.startRaceNow(); if (STATE.race) STATE.race.asteroids = [];
+  return STATE.race;
+}
+
+// Fix 1: "Optional Fixed Damage and Repair Values" (p.26) replaces the 1D6 in BOTH Damage
+// AND Damage Control with a flat value (4) -- Damage Control used to always roll a real 1D6
+// no matter what the course's Fixed Damage setting said.
+{
+  const race = setup(true); // flatDamage: true
+  const hero = race.participants[0];
+  hero.hp = 1; hero.maxHp = 100;
+  race.legState.cars[hero.id].damageControl = true;
+  // Force the d6 to an obviously-wrong value (1) -- if the flat-value fix isn't applied,
+  // the heal would wrongly reflect this roll instead of the flat 4.
+  rollD = s => (s === 6 ? 1 : 1 + Math.floor(Math.random() * s));
+  App.takeTurn(hero.id);
+  check("Damage Control heals the flat 4 (not a real 1D6 roll) when Fixed Damage is on", hero.hp === 1 + 4);
+  const lastLines = race.log[race.log.length - 1].lines;
+  check("the Dmg Ctrl log line says '4 (flat)'", lastLines.some(l => l.indexOf("Dmg Ctrl: 4 (flat)") !== -1));
+}
+// Regression: Damage Control still rolls a real 1D6 when Fixed Damage is off.
+{
+  const race = setup(false);
+  const hero = race.participants[0];
+  hero.hp = 1; hero.maxHp = 100;
+  race.legState.cars[hero.id].damageControl = true;
+  rollD = s => (s === 6 ? 5 : 1 + Math.floor(Math.random() * s));
+  App.takeTurn(hero.id);
+  check("Damage Control still rolls a real 1D6 when Fixed Damage is off (forced 5 heals 5)", hero.hp === 1 + 5);
+}
+
+// Fix 2: the Fumble Chart's "Tier x N HP" (p.32) means the LEG's own rolled Tier (2-10, see
+// "Determine Leg Tiers"), not the ship's Division/build Tier (1-4) -- a different number.
+{
+  const race = setup(false);
+  const hero = race.participants[0];
+  hero.hp = 100; hero.maxHp = 100;
+  race.legState.leg.tier = 9; // far from Comet's Division Tier (2), to make the bug unmistakable
+  applyFumbleAffect(race, hero, { type: "hp", tierMult: 2 }, { movement: 0, stopped: false }, []);
+  check("Fumble HP damage scales by the Leg's own Tier (9 x 2 = 18), not the ship's Division Tier", hero.hp === 100 - 18);
+}
+
+// Fix 3: neither "Entering an Occupied Hex" (wrecks) nor the asteroid-collision rule (p.29-30)
+// mentions any Gear change -- only stopping/damage. The app used to also drop Gear by 1 on
+// both a failed obstacle Control check and an asteroid hit.
+{
+  const race = setup(false);
+  const hero = race.participants[0];
+  const cls = getShipClass(getShip(hero.shipId).classId);
+  cls.control = 0; getCrewman(getShip(hero.shipId).crewmanId).pilot = 0; // guaranteed Control check failure
+  const wreck = { ...hero, id: "wreckX", name: "Wreck", type: "npc", out: true, hp: 0, lane: hero.lane, hexPos: hero.hexPos + 1, history: [], cumulative: 0, laps: 0, gear: 0, pendingD: 0 };
+  race.participants.push(wreck);
+  race.legState.cars[wreck.id] = { gearChange: 0, slipsThisLeg: 0, pendingD: 0, turn: null, turnDone: true };
+  race.legState.order.push(wreck.id);
+  race.legState.leg.finalTN = 99;
+  hero.gear = 3;
+  const gearBefore = hero.gear;
+  App.setTurn(hero.id, "gearChange", "0");
+  App.takeTurn(hero.id);
+  let t = race.legState.cars[hero.id].turn;
+  for (let k = 0; k < 50 && t; k++) {
+    if (t.choice) App.encounterChoice(hero.id, "straight");
+    else if (t.awaiting) App.decideAttack(hero.id, "");
+    else break;
+    t = race.legState.cars[hero.id].turn;
+  }
+  check("a failed obstacle Control check stops the ship but does not drop its Gear", hero.gear === gearBefore);
+}
+{
+  const race = setup(false);
+  const hero = race.participants[0];
+  hero.gear = 3;
+  const gearBefore = hero.gear;
+  const hpBefore = hero.hp;
+  race.asteroids.push({ id: "astX", kind: "asteroid", lane: hero.lane, hexPos: hero.hexPos + 1 });
+  App.setTurn(hero.id, "gearChange", "0");
+  App.takeTurn(hero.id);
+  let t = race.legState.cars[hero.id].turn;
+  for (let k = 0; k < 50 && t; k++) {
+    if (t.choice) App.encounterChoice(hero.id, "straight");
+    else if (t.awaiting) App.decideAttack(hero.id, "");
+    else break;
+    t = race.legState.cars[hero.id].turn;
+  }
+  check("hitting an asteroid still deals its 2 HP (ignoring Armor)", hero.hp === hpBefore - 2);
+  check("hitting an asteroid does not drop Gear", hero.gear === gearBefore);
+}
+
+document.getElementById("testresult").textContent = lines.join("\n") + "\n\n" + (lines.every(l => l.startsWith("PASS")) ? "ALL PASS" : "SOME FAILED");
+} catch (e) { document.getElementById("testresult").textContent = "THREW: " + e.message + "\n" + e.stack; }
+</script>
+</body></html>
