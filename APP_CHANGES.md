@@ -13,6 +13,12 @@ here.
 
 Newest entries at the top.
 
+### 2026-12-08 — Larger font in the per-turn Lap Report popup
+- **Bug:** the Lap Report popup (shown after each of the hero's own turns, listing lines like "Gear 2: 2D6 + 6" and "Control-8A vs. TN (15)") used a small font (0.85rem body text, 0.75rem headers), hard to read at a glance mid-race.
+- **Fix:** bumped `.lapreport-line` to 1.05rem (and its header variant `.lapreport-line.hdr` to 0.9rem), along with a touch of extra line-height, so every line in that popup — not just the examples given — reads larger.
+- **Testing:** full 41-file suite re-run clean (no test asserts on the old font-size).
+- **Where:** `.lapreport-line` / `.lapreport-line.hdr` in `style.css`.
+
 ### 2026-10-09 — NPC crewman gets a real name; hover card now tap-friendly on touch devices
 - **Bug 1:** the previous fix gave each NPC a randomly-rolled Pilot/Gunner/Engineer, but nothing to call that crewman by — the Standings roster and hover card both just repeated the NPC's own ship/racer name ("Crew Black Rider") instead of a distinct crewman, and a Hero ship's actual assigned Crewman wasn't listed in the Standings roster at all even though it's visible everywhere else in the app.
 - **Fix 1:** drafting an NPC (Race Setup's "+ Add" or "Fill to N") now also rolls a crewman name (the same name generator used for a Hero's Crewman) and its crew skills right away, so the Race Setup list shows exactly who and what will race — not re-rolled later at race start. The Standings roster (both before and during the race) now shows that same crewman's name and skills for NPCs, and the Hero ships' assigned Crewman's name and skills too.
