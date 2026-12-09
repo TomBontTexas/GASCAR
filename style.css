@@ -320,6 +320,7 @@ details summary { cursor: pointer; color: var(--gold); font-weight: 600; padding
 .circtrack { width: 100%; max-width: 1020px; height: auto; }
 .circcell { fill: var(--panel2); stroke: var(--border); stroke-width: 1; }
 .circcell.curve { fill: #33363c; stroke: #6b7080; }
+.circcell.hero-hex { fill: none; stroke: #2fbf71; stroke-width: 2.5; pointer-events: none; }
 .replaytraildot { pointer-events: none; }
 .turndot { fill: #e8e8e8; opacity: 0.85; pointer-events: none; }
 .circstep { fill: rgba(245,197,24,0.25); stroke: var(--gold); stroke-width: 2; cursor: pointer; }

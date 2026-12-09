@@ -749,6 +749,20 @@ function renderCircularTrackSvg(race, course) {
   // Highlighted in green only while the Take Turn button is showing (no turn
   // started yet) -- not once it's walking the move or waiting on an attack.
   const readyHero = nextTurnParticipant(race);
+  // A green hex outline under every (non-wrecked) Hero ship, so the player's
+  // own ship(s) stand out from the NPCs at a glance on a busy track.
+  race.participants.forEach(p => {
+    if (p.type !== "hero" || p.out) return;
+    const t = turnOf(p);
+    const at = t ? { lane: t.cur.laneIdx0 + 1, hexPos: t.cur.hexPos } : p;
+    const laneIdx0 = (at.lane || 1) - 1;
+    const ring = geom.laneHexLists[laneIdx0];
+    const hexPos = ((at.hexPos || 0) % ring.length + ring.length) % ring.length;
+    const hex = ring[hexPos];
+    const { x, y } = hexToPixel(geom, hex.q, hex.r);
+    const pts = hexCorners(geom.hexSize * 0.96, x, y).map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+    svg += `<polygon class="circcell hero-hex" points="${pts}"/>`;
+  });
   race.participants.forEach(p => {
     const t = turnOf(p);
     if (!t) return;

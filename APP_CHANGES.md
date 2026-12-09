@@ -13,6 +13,11 @@ here.
 
 Newest entries at the top.
 
+### 2026-12-09 — Hero ships get a green hex outline on the track map
+- **New behavior:** every Hero ship (not NPCs) now has a green outline drawn around its current hex on the Circular Track map, so the player's own ship(s) stand out at a glance in a busy race full of same-looking NPC icons. The outline follows the ship as it moves, including mid-turn, and disappears once that Hero is destroyed (it's a wreck at that point, not "your ship" anymore).
+- **Testing:** new `tests/hero_hex_highlight_test.html` (one hero gets exactly one outline; a destroyed hero gets none); full 43-file suite re-run clean.
+- **Where:** `renderCircularTrackSvg()` in `app.js`; `.circcell.hero-hex` in `style.css`.
+
 ### 2026-12-08 — "Move All" is now "Move Max": always offered, stops exactly at the next real decision
 - **Old behavior:** the "Move All" button only appeared when the *entire* remaining movement straight ahead was already known to be clear of every obstacle; the instant a wreck, live racer, or asteroid sat anywhere in that stretch, the button vanished outright and the player had to click through every single hex by hand, even the clear ones leading up to it.
 - **New behavior:** the button (now "Move Max") is always offered whenever movement remains. It auto-advances through every clear hex on its own, then stops the moment the player actually has to decide something: an obstacle ahead (go around it with a Slip, or go through it -- a Control check, or a dead stop for an asteroid), a newly-offered attack, or running out of movement -- the exact same stopping points a manual hex-by-hex click would reach, just without the repeated clicking through hexes that had nothing to decide. Clicked from the attack offer, it declines that attack (same as the Decline button) and keeps going from there.
