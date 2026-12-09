@@ -1462,14 +1462,16 @@ function gearNet(gear) {
   const mod = (GDATA.GEAR_TABLE[gear] || {}).mod;
   return mod === "AA" ? 2 : mod === "A" ? 1 : mod === "D" ? -1 : mod === "DD" ? -2 : 0;
 }
-// One line for a Control check: the modifier as A/AA/D/DD (and where it came
-// from), the score broken into Control + Pilot skill, and the result.
+// One line for a Control check: same shape as gunnerCheckLine() -- a header,
+// the score with its A/AA/D/DD modifier, and the roll vs TN with the result.
 function controlCheckLine(label, rc, stats, sources) {
   const modeWord = rc.net >= 0 ? "Max" : "Min";
+  const mod = rc.net ? netLabel(rc.net) : "";
+  const score = stats.control + stats.crewPilot;
   const lines = [
-    "Control Task Check",
-    `Control=${modeWord}(${rc.dice.join(",")})+C${stats.control}+P${stats.crewPilot}=${rc.total}`,
-    `Control-${rc.total} vs. TN (${rc.tn}) ${rc.success ? "Success" : "Fail"}`,
+    label,
+    `Control-${score}${mod} vs. TN (${rc.tn})`,
+    `${modeWord}(${rc.dice.join(", ")}) + ${score} vs. TN (${rc.tn}) ${rc.success ? "Success" : "Fail"}`,
   ];
   const extra = [];
   if (rc.success && rc.critLevels) extra.push(`${rc.critLevels} Critical${rc.critLevels === 1 ? "" : "s"} (+${rc.critLevels} bonus hex${rc.critLevels === 1 ? "" : "es"})`);
@@ -1998,7 +2000,7 @@ function render() {
 // pass/fail, Critical/Fumble results, and the closing summary differently.
 function classifyLogLine(l) {
   if (l.startsWith("Move=") || l.startsWith("Gear ")) return "roll";
-  if (l.startsWith("Control Task Check") || l.startsWith("Attack?") || l.startsWith("Gunner vs ")) return "hdr";
+  if (l.startsWith("Control check") || l.startsWith("Obstacle check") || l.startsWith("Attack?") || l.startsWith("Gunner vs ")) return "hdr";
   if (l.startsWith("Dmg Ctrl:")) return "good";
   if (/ Success$/.test(l) || / Hit$/.test(l)) return "good";
   if (/ Fail$/.test(l) || / Miss$/.test(l)) return "bad";

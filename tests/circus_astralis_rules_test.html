@@ -54,7 +54,7 @@ const lastLines = (race) => race.log[race.log.length - 1].lines;
   p.gear = 1; rollD = (s) => (s === 20 ? 15 : 1);
   race.legState.leg.finalTN = 99;
   turn(race, p, 0, "right", 2);
-  check("two Slips alone do not trigger a Control check", !lastLines(race).some(l => l.startsWith("Control Task Check")));
+  check("two Slips alone do not trigger a Control check", !lastLines(race).some(l => l.startsWith("Control check")));
 }
 // 3. Gear 1 gives AA (2 Advantage levels). Movement over the TN triggers the
 // check but adds no Disadvantage of its own (see RULE_CHANGES.md 2026-10-07),
@@ -66,7 +66,7 @@ const lastLines = (race) => race.log[race.log.length - 1].lines;
   rollD = (s) => (s === 20 ? 10 : 6);
   race.legState.leg.finalTN = 5; // the roll of 9 exceeds the TN, so the check happens
   turn(race, p, 1, "", 0);
-  check("gear 1 Control check stays AA (movement over the TN adds no Disadvantage): three dice rolled", lastLines(race).some(l => l.startsWith("Control=") && l.indexOf("10,10,10") !== -1));
+  check("gear 1 Control check stays AA (movement over the TN adds no Disadvantage): three dice rolled", lastLines(race).some(l => l.startsWith("Max(") && l.indexOf("10, 10, 10") !== -1));
 }
 
 // 4. Hit from an attack: victim gets one Disadvantage on its next check, not before its turn.

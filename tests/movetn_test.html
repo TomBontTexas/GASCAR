@@ -32,8 +32,8 @@ function setup() {
   App.setTurn(hero.id, "gearChange", "1");
   App.takeTurn(hero.id);
   const t = race.legState.cars[hero.id].turn;
-  check("the check triggers (movement exceeded the TN)", t.log.some(l => l.startsWith("Control Task Check")));
-  check("the Control formula shows Max(), not Min() -- net is 0 or positive, no Disadvantage applied", t.log.some(l => l.startsWith("Control=Max(")));
+  check("the check triggers (movement exceeded the TN)", t.log.some(l => l.startsWith("Control check")));
+  check("the Control roll shows Max(), not Min() -- net is 0 or positive, no Disadvantage applied", t.log.some(l => l.startsWith("Max(")));
   check("net itself is 0 (gear 3 has no modifier, no pending hits)", t.net === 0);
 }
 
@@ -73,7 +73,7 @@ function setup() {
   App.setTurn(hero.id, "gearChange", "1");
   App.takeTurn(hero.id);
   const t = race.legState.cars[hero.id].turn;
-  check("movement under the TN triggers no Control check", !t.log.some(l => l.startsWith("Control Task Check")));
+  check("movement under the TN triggers no Control check", !t.log.some(l => l.startsWith("Control check")));
 }
 
 document.getElementById("testresult").textContent = lines.join("\n") + "\n\n" + (lines.every(l => l.startsWith("PASS")) ? "ALL PASS" : "SOME FAILED");

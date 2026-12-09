@@ -32,12 +32,12 @@ function build(sponsor) {
   resolveTurn(race, p, { gearChange: 1 });
   while (race.legState.cars[p.id].turn) { const t = race.legState.cars[p.id].turn; if (t.choice) decideEncounter(race, p, "straight"); else decideAttack(race, p, ""); }
   const allLines = race.log[race.log.length - 1].lines;
-  const label = allLines.find(l => l.startsWith("Control Task Check"));
-  const formula = allLines.find(l => l.startsWith("Control="));
-  const result = allLines.find(l => l.startsWith("Control-"));
-  check("log lists Control and Pilot skill separately", formula && formula.indexOf("+C8+P7=") !== -1);
-  check("log opens with the fixed Control Task Check heading", !!label);
-  check("log shows the result line vs TN 5", result && result.indexOf("vs. TN (5)") !== -1);
+  const label = allLines.find(l => l.startsWith("Control check"));
+  const score = allLines.find(l => l.startsWith("Control-"));
+  const result = allLines.find(l => l.startsWith("Max(") || l.startsWith("Min("));
+  check("log opens with the Control check heading", !!label);
+  check("log shows the combined Control+Pilot score (8+7=15) with its Advantage letters", score && score.indexOf("Control-15AA vs. TN (5)") !== -1);
+  check("log shows the roll vs TN 5 and the result", result && result.indexOf("vs. TN (5)") !== -1);
   check("log reads criticals as bonus hexes, not 'no bonus'", allLines.some(l => l.indexOf("2 Criticals (+2 bonus hexes)") !== -1) && !allLines.some(l => l.indexOf("no bonus") !== -1));
 }
 // Sponsor: a stat takes a bonus or a penalty, not both.

@@ -13,6 +13,12 @@ here.
 
 Newest entries at the top.
 
+### 2026-12-08 — Control check log line now matches the Gunner check's layout
+- **Inconsistency:** the Gunner (attack) check logs a clean 3-line shape — a header naming the check, a `Gunner-{score}{mod} vs. TN ({tn})` line, then `Max/Min(dice) + {score} vs. TN ({tn}) Hit/Miss` — but the Control check logged a different, more cluttered shape: a fixed "Control Task Check" heading (ignoring the more specific label each call site actually passed in, like "movement over the TN" or which obstacle was being checked), a `Control=Max(dice)+C{control}+P{pilot}={total}` breakdown line, then a result line that confusingly labeled the post-roll total (dice included) as "Control-{total}".
+- **Fix:** `controlCheckLine()` now builds the same 3-line shape as `gunnerCheckLine()`: the passed-in label as the header, `Control-{score}{mod} vs. TN ({tn})` (score = Control + Pilot skill only, no dice), then `Max/Min(dice) + {score} vs. TN ({tn}) Success/Fail`. `classifyLogLine()` updated to recognize the new "Control check"/"Obstacle check" headers (it previously matched the old fixed "Control Task Check" string).
+- **Testing:** updated `tests/control_log_test.html`, `tests/movetn_test.html`, `tests/circus_astralis_race_test.html`, `tests/circus_astralis_rules_test.html`, `tests/wreck_block_test.html` for the new line shapes; full 41-file suite re-run clean.
+- **Where:** `controlCheckLine()`, `classifyLogLine()` in `app.js`.
+
 ### 2026-12-08 — Larger font in the per-turn Lap Report popup
 - **Bug:** the Lap Report popup (shown after each of the hero's own turns, listing lines like "Gear 2: 2D6 + 6" and "Control-8A vs. TN (15)") used a small font (0.85rem body text, 0.75rem headers), hard to read at a glance mid-race.
 - **Fix:** bumped `.lapreport-line` to 1.05rem (and its header variant `.lapreport-line.hdr` to 0.9rem), along with a touch of extra line-height, so every line in that popup — not just the examples given — reads larger.

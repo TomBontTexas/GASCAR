@@ -111,7 +111,7 @@ check("12 randomized 2-Hero + 1/2-NPC races finish cleanly under sequential turn
   rollD = (sides) => 1; // gear 1 movement = 1 + Thrust (small)
   const thrust = carStats(p).thrust;
   resolveTurn(race, p, { gearChange: 0 }); answerAll(p.id);
-  check("a short move (under 5 hexes, no Slips) makes no Control check", !race.log.some(e => e.lines.some(l => l.startsWith("Control Task Check"))));
+  check("a short move (under 5 hexes, no Slips) makes no Control check", !race.log.some(e => e.lines.some(l => l.startsWith("Control check"))));
 }
 
 

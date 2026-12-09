@@ -46,7 +46,7 @@ function setup() {
   const lastLines = race.log[race.log.length - 1].lines;
   check("a high-Control hero passes straight through a wreck's hex on a successful check", !lastLines.some(l => l.startsWith("Stops short")));
   // Two checks expected: the pre-movement one, plus the obstacle check to pass the wreck.
-  const checkCount = lastLines.filter(l => l === "Control Task Check").length;
+  const checkCount = lastLines.filter(l => l.startsWith("Control check") || l.startsWith("Obstacle check")).length;
   check("passing a wreck rolls an obstacle Control check, same as a live racer", checkCount === 2);
   check("no HP is lost passing a wreck (unlike an asteroid)", hero.hp === hero.maxHp);
 }
@@ -99,7 +99,7 @@ function setup() {
   }
   const lastLines = race.log[race.log.length - 1].lines;
   // Two checks expected: the pre-movement one, plus the obstacle check to pass the live racer (unchanged).
-  const checkCount = lastLines.filter(l => l === "Control Task Check").length;
+  const checkCount = lastLines.filter(l => l.startsWith("Control check") || l.startsWith("Obstacle check")).length;
   check("passing a live racer still rolls a second (obstacle) Control check", checkCount === 2);
 }
 
