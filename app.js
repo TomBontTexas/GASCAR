@@ -1796,25 +1796,19 @@ function npcStepPick(race, p, car, stats, t, opts, huntTarget, legAgg) {
   }
   return "straight";
 }
-// Whether the hero's remaining movement straight ahead passes no racer.
-function straightRunClear(race, p, t) {
-  if (!t || t.R <= 0 || t.finished) return false;
-  const circ = circTrackGeometry(getCourse(race.courseId)).laneHexLists[t.cur.laneIdx0].length;
-  for (let k = 1; k <= t.R; k++) {
-    if (occupantAt(race, t.cur.laneIdx0 + 1, (t.cur.hexPos + k) % circ, p.id)) return false;
+// Auto-picks "straight" through every clear hex, stopping the instant the
+// player must actually decide something -- an obstacle ahead (go around via
+// a Slip, or go through it), a newly-offered attack, or running out of
+// movement -- same stopping points as clicking through one hex at a time
+// (see decideEncounter()/decideAttack()), just without the repeated clicks.
+function moveMaxStraight(race, p) {
+  const car = race.legState.cars[p.id];
+  let t = car.turn;
+  while (t && t.choice && !t.choice.occupantId) {
+    applyEncounter(race, p, "straight", t.choice.options);
+    walkTurn(race, p);
+    t = car.turn;
   }
-  return true;
-}
-// Moves a hero straight ahead for all of its remaining movement, then resumes the walk.
-function moveAllStraight(race, p) {
-  const car = race.legState.cars[p.id], t = car.turn;
-  const course = getCourse(race.courseId), geom = circTrackGeometry(course);
-  while (!t.finished && !t.halt && t.R > 0) {
-    applyEncounter(race, p, "straight", encounterOptions(race, p, car, t.cur, t.R, geom, course));
-    // Stop early once a racer comes into Range, so the attack offer isn't skipped.
-    if (!car.attackedThisLeg && attackTargetsFrom(race, p, geom, t.cur).length) break;
-  }
-  walkTurn(race, p);
 }
 // Walks the path one hex at a time. A hero's walk pauses before each hex
 // (returns "paused") for an attack offer or a click on the next hex; NPCs decide
@@ -2544,7 +2538,7 @@ function renderAttackPrompt(race, p, t) {
       : `<div class="hub-line">${esc(participantLabel(targets[0]))}</div>`}
     <div class="hub-row">
       <button onclick="App.decideAttack('${p.id}', ${pick})">Attack</button>
-      ${t.R > 0 ? moveAllCell(race, p, t) : ""}
+      ${t.R > 0 ? moveMaxCell(p) : ""}
       <button class="ghost" onclick="App.decideAttack('${p.id}', '')">${t.R > 0 ? "Decline" : "Finish"}</button>
     </div>
     <div class="hub-line muted">Gunner-${stats.gunner + stats.crewGunner}${mod} vs. TN (${tn})</div>
@@ -2573,8 +2567,8 @@ function renderHeroTurnForm(race, p) {
     <div class="hub-line muted">Gunner-${stats.gunner + stats.crewGunner}${mod} vs. TN (${tn})</div>
   </div>`;
 }
-function moveAllCell(race, p, t) {
-  return straightRunClear(race, p, t) ? `<button class="ghost" onclick="App.moveAll('${p.id}')">Move All</button>` : `<span></span>`;
+function moveMaxCell(p) {
+  return `<button class="ghost" onclick="App.moveMax('${p.id}')">Move Max</button>`;
 }
 function renderMovePrompt(race, p, t) {
   const rollLine = `Move=[${t.rolled.join("+")}]+[T${t.thrustAtRoll}] = ${t.intended}`;
@@ -2593,7 +2587,7 @@ function renderMovePrompt(race, p, t) {
     <div class="hub-line"><b>${t.R}</b> movement left</div>
     <div class="hub-line muted">Next Slip costs ${race.legState.cars[p.id].slipsThisLeg + 1}</div>
     ${toPass}
-    ${straightRunClear(race, p, t) ? `<button onclick="App.moveAll('${p.id}')">Move All</button>` : `<div class="hub-line muted">Click a hex</div>`}
+    <button onclick="App.moveMax('${p.id}')">Move Max</button>
   </div>`;
 }
 function shipStatusTags(p, pendingD = 0) {
@@ -3024,12 +3018,16 @@ const App = {
   },
 
   /* Race play */
-  moveAll(pid) {
+  moveMax(pid) {
     const race = STATE.race;
     if (!race || race.finished || race.started === false) return;
     const p = race.participants.find(x => x.id === pid);
-    if (!p || !race.legState.cars[pid].turn || !straightRunClear(race, p, race.legState.cars[pid].turn)) return;
-    moveAllStraight(race, p);
+    const car = p && race.legState.cars[pid];
+    if (!p || !car || !car.turn) return;
+    // Offered alongside Attack/Decline too -- clicking it there means "skip
+    // this attack and keep moving" (same as Decline), then it runs on.
+    if (car.turn.awaiting) decideAttack(race, p, "");
+    moveMaxStraight(race, p);
     afterHeroStep(race, p);
     saveState(); render();
   },

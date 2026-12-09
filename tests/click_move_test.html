@@ -226,7 +226,7 @@ function npcAt(id, lane, hexPos, aggression) {
   App.decideAttack(p.id, "");
   check("Finish turn ends the turn without an attack", race.legState.cars[p.id].turn === null && !race.legState.cars[p.id].attackedThisLeg);
 }
-// Move All: shown when the straight run is clear, and walks the full remaining movement.
+// Move Max: always offered, and walks the full remaining movement when the path is clear.
 {
   const race = build(3, 7, 5);
   const p = race.participants[0];
@@ -235,16 +235,39 @@ function npcAt(id, lane, hexPos, aggression) {
   const startHex = p.hexPos;
   App.takeTurn(p.id);
   render();
-  check("Move All appears when the straight run is clear", document.getElementById("view").innerHTML.indexOf("Move All") !== -1);
+  check("Move Max appears when the straight run is clear", document.getElementById("view").innerHTML.indexOf("Move Max") !== -1);
   check("no Slip or Straight buttons are shown", [...document.querySelectorAll("#view button")].every(b => !/Slip|Straight/.test(b.textContent)));
-  App.moveAll(p.id);
-  check("Move All walks the full remaining movement and ends the turn", race.legState.cars[p.id].turn === null && p.hexPos === startHex + 7);
+  App.moveMax(p.id);
+  check("Move Max walks the full remaining movement and ends the turn", race.legState.cars[p.id].turn === null && p.hexPos === startHex + 7);
 }
+// Move Max is still offered with a racer in the straight run, but stops right at it
+// instead of plowing through -- same stopping point a manual click would reach.
 {
-  const { race, p } = rivalRace(3, 12);
+  const { race, p, rival } = rivalRace(3, 12);
   App.takeTurn(p.id);
   render();
-  check("Move All is hidden when a racer is in the straight run", document.getElementById("view").innerHTML.indexOf("Move All") === -1);
+  check("Move Max still appears with a racer in the straight run", document.getElementById("view").innerHTML.indexOf("Move Max") !== -1);
+  const startHex = p.hexPos;
+  App.moveMax(p.id);
+  const t = race.legState.cars[p.id].turn;
+  check("Move Max declines the attack it was offered alongside, advances through the one clear hex, then re-stops on the same still-in-range attack rather than forcing past the rival", !!t && t.awaiting && t.awaiting.indexOf(rival.id) !== -1 && t.cur.hexPos === startHex + 1);
+}
+// Move Max stops right at an obstacle (go-around-or-through decision), with no attack
+// involved at all -- Leg 1 (legIndex 0) has no attacks, isolating the obstacle stop.
+{
+  const race = build(3, 7, 5);
+  const p = race.participants[0];
+  const blocker = { ...p, id: "bk3", name: "Blocker", type: "npc", out: false, lane: p.lane, hexPos: p.hexPos + 4, history: [], cumulative: 0, laps: 0, gear: 0, pendingD: 0 };
+  race.participants.push(blocker);
+  race.legState.cars[blocker.id] = { gearChange: 0, slipsThisLeg: 0, pendingD: 0, turn: null, turnDone: true };
+  race.legState.order.push(blocker.id);
+  race.legState.leg.finalTN = 99; rollD = (s) => (s === 20 ? 1 : 4);
+  p.gear = 0; race.legState.cars[p.id].gearChange = 1;
+  const startHex = p.hexPos;
+  App.takeTurn(p.id);
+  App.moveMax(p.id);
+  const t = race.legState.cars[p.id].turn;
+  check("Move Max advances through the clear hexes and stops exactly at the blocker's hex, offering the choice instead of forcing past it", !!t && t.choice && t.choice.occupantId === blocker.id && t.cur.hexPos === startHex + 3);
 }
 // Tooltips: a red or yellow overlay over a racer shows that racer's normal tooltip.
 {

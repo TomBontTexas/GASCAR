@@ -65,7 +65,7 @@ function setup(range) {
   check("choosing straight resolves an obstacle Control check and keeps going (or halts), not stuck", t === null || t.halt || t.awaiting || t.choice);
 }
 
-// 4. Move All stops once a racer comes into attack range.
+// 4. Move Max stops once a racer comes into attack range.
 {
   const race = setup(2);
   const hero = race.participants[0];
@@ -77,9 +77,9 @@ function setup(range) {
   hero.gear = 3;
   App.takeTurn(hero.id);
   let t = race.legState.cars[hero.id].turn;
-  moveAllStraight(race, hero); // exercise the loop directly, bypassing the UI guard
+  moveMaxStraight(race, hero); // exercise the loop directly, bypassing the UI guard
   t = race.legState.cars[hero.id].turn;
-  check("Move All stops once the rival is in range, offering the attack", t && t.awaiting && t.awaiting.indexOf(rival.id) !== -1);
+  check("Move Max stops once the rival is in range, offering the attack", t && t.awaiting && t.awaiting.indexOf(rival.id) !== -1);
 }
 
 // 5. renderHeroTurnForm shows HP alongside the Damage Control checkbox.
