@@ -1,0 +1,114 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head>
+<body>
+<div id="view"></div>
+<pre id="testresult">pending</pre>
+<script src="file:///D:/Dropbox/Home/Games/GASCAR/webapp/version.js"></script>
+<script src="file:///D:/Dropbox/Home/Games/GASCAR/webapp/data.js"></script>
+<script src="file:///D:/Dropbox/Home/Games/GASCAR/webapp/app.js"></script>
+<script>
+try {
+const lines = []; function check(n, c) { lines.push((c ? "PASS" : "FAIL") + " - " + n); }
+window.alert = () => {}; window.confirm = () => true;
+
+function setup(range) {
+  STATE.shipClasses = []; STATE.crewmen = []; STATE.ships = []; STATE.courses = []; STATE.race = null;
+  App.setShipyardAddDivision("Comet"); App.addShipClass(); const cls = STATE.shipClasses[0]; cls.thrust = 3; cls.range = range || 1; cls.control = 20;
+  App.addCrewman(); const c = STATE.crewmen[0]; c.pilot = 20; c.gunner = 5;
+  App.addShip(); const sh = STATE.ships[0]; App.updateShip(sh.id, "classId", cls.id); App.updateShip(sh.id, "crewmanId", c.id);
+  STATE.courses.push({ id: "c1", name: "T", division: "Comet", lanes: 6, innerHexes: 40, laps: 9, legMode: "tier", flatDamage: false });
+  STATE._raceSetupCourse = "c1"; STATE._raceSetupShips = [sh.id]; STATE._draftNpcs = [];
+  App.beginRace(); App.startRaceNow(); if (STATE.race) STATE.race.asteroids = [];
+  STATE.race.legIndex = 1; // attacks allowed
+  return STATE.race;
+}
+// A fabricated "just finished the walk, halted or drifted, sitting on an open hex" state --
+// the exact point where the drift-beside-an-obstacle logic hands off to finishTurn(). A live
+// racer now within Range at this hex was never offered an attack before this fix.
+function haltedTurn(race, p, extra) {
+  return race.legState.cars[p.id].turn = Object.assign({
+    log: [], T: { movement: 0 }, net: 0, checkSources: [], tn: race.legState.leg.finalTN,
+    R: 0, slips: 0, rolled: [], thrustAtRoll: 3, intended: 0,
+    cur: { laneIdx0: p.lane - 1, hexPos: p.hexPos }, laps: 0,
+    walked: [], left: [], passedAttack: false, declinedHere: false,
+    halt: true, finished: false, awaiting: null, choice: null,
+  }, extra || {});
+}
+function pushRacer(race, p, id, hexOffset, out) {
+  const r = { ...p, id, name: id, type: "npc", out: !!out, hp: 10, maxHp: 10, lane: p.lane, hexPos: p.hexPos + hexOffset, history: [], cumulative: 0, laps: 0, gear: 0, pendingD: 0 };
+  race.participants.push(r);
+  race.legState.cars[r.id] = { gearChange: 0, slipsThisLeg: 0, pendingD: 0, turn: null, turnDone: true };
+  race.legState.order.push(r.id);
+  return r;
+}
+
+// 1. The fix: a live racer within Range at the post-halt/drift hex gets offered, not skipped.
+{
+  const race = setup(1);
+  const p = race.participants[0];
+  const live = pushRacer(race, p, "live1", 1);
+  haltedTurn(race, p);
+  const r = walkTurn(race, p);
+  const t = race.legState.cars[p.id].turn;
+  check("a racer within Range at the final (halted/drifted) hex is offered an attack, not skipped", r === "paused" && !!t && !!t.awaiting && t.awaiting.indexOf(live.id) !== -1);
+}
+// 2. Regression: already attacked this Leg -- no re-offer, turn ends normally.
+{
+  const race = setup(1);
+  const p = race.participants[0];
+  pushRacer(race, p, "live2", 1);
+  haltedTurn(race, p);
+  race.legState.cars[p.id].attackedThisLeg = true;
+  const r = walkTurn(race, p);
+  check("already having attacked this Leg skips the re-offer and ends the turn", r === "done" && race.legState.cars[p.id].turn === null);
+}
+// 3. Regression: a racer out of Range at the final hex is not offered (sane baseline).
+{
+  const race = setup(1);
+  const p = race.participants[0];
+  pushRacer(race, p, "far1", 5);
+  haltedTurn(race, p);
+  const r = walkTurn(race, p);
+  check("a racer out of Range at the final hex is not offered; turn ends normally", r === "done" && race.legState.cars[p.id].turn === null);
+}
+// 4. Regression: an already-passed/declined offer at this exact hex does not loop or re-offer
+// (this is what caused an infinite App.decideAttack('')<->walkTurn() cycle before the fix).
+{
+  const race = setup(1);
+  const p = race.participants[0];
+  const live = pushRacer(race, p, "live3", 1);
+  haltedTurn(race, p, { passedAttack: true });
+  const r = walkTurn(race, p);
+  check("passedAttack already set at this hex ends the turn instead of re-offering forever", r === "done" && race.legState.cars[p.id].turn === null);
+}
+{
+  const race = setup(1);
+  const p = race.participants[0];
+  const live = pushRacer(race, p, "live4", 1);
+  haltedTurn(race, p, { declinedHere: true });
+  const r = walkTurn(race, p);
+  check("declinedHere already set at this hex ends the turn instead of re-offering forever", r === "done" && race.legState.cars[p.id].turn === null);
+}
+// 5. Regression: a wreck (out: true) at the final hex is never offered as a target.
+{
+  const race = setup(1);
+  const p = race.participants[0];
+  pushRacer(race, p, "wreck1", 1, true);
+  haltedTurn(race, p);
+  const r = walkTurn(race, p);
+  check("a wreck at Range is not offered as an attack target; turn ends normally", r === "done" && race.legState.cars[p.id].turn === null);
+}
+// 6. Regression: NPCs are unaffected by this hero-only check (no pause, no infinite loop).
+{
+  const race = setup(1);
+  const npc = pushRacer(race, race.participants[0], "npcHalt", 0);
+  pushRacer(race, npc, "live5", 1);
+  haltedTurn(race, npc);
+  const r = walkTurn(race, npc);
+  check("an NPC in the same situation is unaffected -- no pause, turn just ends", r === "done" && race.legState.cars[npc.id].turn === null);
+}
+
+document.getElementById("testresult").textContent = lines.join("\n") + "\n\n" + (lines.every(l => l.startsWith("PASS")) ? "ALL PASS" : "SOME FAILED");
+} catch (e) { document.getElementById("testresult").textContent = "THREW: " + e.message + "\n" + e.stack; }
+</script>
+</body></html>

@@ -17,6 +17,12 @@ applicable), the current value in use, and where it lives in the code.
 
 ---
 
+### 2026-12-08 — Fix: a racer within Range after a hard stop or wreck-drift was never offered an attack
+- **Bug:** a racer's turn always re-checks for an attack opportunity before every hex it walks through -- except at the very end, when the turn stops because it drifted off an occupied hex (or Fumbled trying to) after a hard stop. That drift runs *after* the walk's own loop has already exited, so a live racer newly within Range at the hex the ship actually ends up on was silently never offered, even though "every racer in range is offered" an attack once per Leg. In practice this showed up as: a ship passes a wreck (or hard-stops right on an occupied hex) and ends its movement sitting one hex from a live racer, with no attack option even though it's clearly in Range.
+- **Fix:** after that drift (or Fumble) resolves, the turn checks once more for a racer within Range before ending, exactly like any other hex -- offering the attack if one's found and it hasn't already fired this Leg.
+- **Testing:** new `tests/post_halt_attack_test.html` (7 checks: the fix itself, plus regressions for an already-attacked Leg, an out-of-Range racer, an already-declined/passed offer at that hex not re-asking forever, a wreck never counting as a target, and NPCs being unaffected); full 42-file suite re-run clean.
+- **Where:** `walkTurn()` in `app.js`.
+
 ### 2026-12-08 — Fix: three app bugs found by comparing against the Warp Space: GASCAR v11 manuscript
 Reviewing the app against the published v11 manuscript's Circus Astralis rules (pp. 25-34) turned up three places the app's numbers diverged from the written rule. All three are implementation bugs, not rule changes -- the manuscript's numbers were already correct.
 - **Damage Control ignored the Fixed Damage/Repair option.** "Optional Fixed Damage and Repair Values" (p.26) replaces the 1D6 in *both* Damage and Damage Control with a flat value (4) when a course turns that option on. The app's attack-damage roll already did this; its Damage Control repair roll always rolled a real 1D6 regardless of the course's setting. Now both honor it.

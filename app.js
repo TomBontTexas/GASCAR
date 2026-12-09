@@ -1873,9 +1873,23 @@ function walkTurn(race, p) {
     if (open) {
       t.log.push("Ends on an occupied hex: drifts to an open hex beside it (free).");
       t.cur = open;
+      t.declinedHere = false; // a new hex -- any earlier decline here doesn't carry over
     } else {
       t.log.push("Every hex beside the obstacle is blocked -- automatic Fumble, turn ends.");
       rollFumble(race, p, t.T, t.log);
+    }
+  }
+  // The drift just above (and the halt/finish that led here) happen after the main
+  // loop's own per-hex attack check already ran, so a racer newly within Range at this
+  // final hex -- typically the one just nudged beside after passing a wreck -- was never
+  // offered. Check once more before ending the turn, same as any other hex. Respects
+  // passedAttack/declinedHere so an already-answered offer isn't re-asked forever.
+  if (p.type === "hero" && !p.out && !t.finished && !car.attackedThisLeg && !t.passedAttack && !t.declinedHere) {
+    const targets = attackTargetsFrom(race, p, geom, t.cur);
+    if (targets.length) {
+      t.awaiting = targets.map(x => x.id);
+      t.choice = null;
+      return "paused";
     }
   }
   finishTurn(race, p);
