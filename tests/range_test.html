@@ -41,6 +41,19 @@ const at = (lane, hexPos) => ({ lane, hexPos });
 check("one hex range reaches the adjacent hex only", hexesWithinManeuverRange(geom, at(3, 10), at(3, 11), 1) && !hexesWithinManeuverRange(geom, at(3, 10), at(3, 12), 1));
 check("two hex range reaches two hexes away", hexesWithinManeuverRange(geom, at(3, 10), at(3, 12), 2));
 
+// Range is counted as real steps through the track's own hex graph, not a straight
+// cube-coordinate hex distance -- a straight line can cut across the track's own
+// empty middle or a tight bend, making two spots that are most of a lap apart along
+// the actual course look deceptively close in raw (q,r) coordinates (see
+// RULE_CHANGES.md). Lane0/hex0 and lane5/hex68 on this course are exactly such a
+// pair: 5 real hex-steps apart in a straight line, but with no real path anywhere
+// near that short connecting them.
+check("raw-close-but-a-lap-apart hexes are NOT in range (the straight-line shortcut bug)", !hexesWithinManeuverRange(geom, at(1, 0), at(6, 68), 5));
+check("...but the same pair IS in range once Range covers their true path distance (6)", hexesWithinManeuverRange(geom, at(1, 0), at(6, 68), 6));
+// Regression: a genuine nearby cross-lane target (an adjacent lane, close hexPos) is
+// still correctly in range -- the fix only rejects fake straight-line shortcuts.
+check("a real nearby cross-lane target is still in range", hexesWithinManeuverRange(geom, at(3, 10), at(4, 11), 3));
+
 const rival = { ...p, id: "rv", name: "Rival", type: "npc", out: false, lane: 3, hexPos: 12, history: [], cumulative: 0, laps: 0, gear: 0, pendingD: 0, range: undefined };
 race.participants.push(rival);
 race.legIndex = 1; // attacks aren't allowed on Leg 1 (see RULE_CHANGES.md)

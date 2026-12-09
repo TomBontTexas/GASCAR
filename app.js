@@ -471,20 +471,43 @@ function circularHexDist(a, b, circ) {
 function hexDistance(a, b) {
   return (Math.abs(a.q - b.q) + Math.abs(a.q + a.r - b.q - b.r) + Math.abs(a.r - b.r)) / 2;
 }
-// An attack targets a car within the attacker's Range in hexes (same lane or a
-// nearby one), wrapping a lap in
-// the same lane. A different lane's position is compared via real hex
-// distance (cube coordinates).
+// An attack targets a car within the attacker's Range in hexes (same lane or
+// a nearby one), counted as real steps through the track's own hex graph --
+// forward/back within a lane, or a genuine corner crossing into the next/
+// previous lane (see circTrackGeometry()'s slipNeighbors) -- NOT a straight
+// cube-coordinate hex distance. A tight loop's two straightaways sit close
+// together in raw (q,r) coordinates despite being most of a lap apart along
+// the actual track, so real distance let a ship target clear across the
+// course's own empty middle (see RULE_CHANGES.md).
 function hexesWithinManeuverRange(geom, pA, pB, range) {
   const laneA = (pA.lane || 1) - 1, laneB = (pB.lane || 1) - 1;
   if (Math.abs(laneA - laneB) > range) return false;
-  if (laneA === laneB) {
-    const circA = geom.laneHexLists[laneA].length || 1;
-    return circularHexDist(pA.hexPos || 0, pB.hexPos || 0, circA) <= range;
+  const startHex = (pA.hexPos || 0) % geom.laneHexLists[laneA].length;
+  const targetHex = (pB.hexPos || 0) % geom.laneHexLists[laneB].length;
+  if (laneA === laneB && startHex === targetHex) return true;
+  let frontier = [[laneA, startHex]];
+  const seen = new Set([laneA + "," + startHex]);
+  for (let step = 1; step <= range; step++) {
+    const next = [];
+    for (const [lane, hexPos] of frontier) {
+      const circ = geom.laneHexLists[lane].length;
+      const sn = geom.slipNeighbors[lane][hexPos];
+      const cands = [
+        [lane, (hexPos + 1) % circ], [lane, (hexPos - 1 + circ) % circ],
+        ...sn.outward.map(h => [lane + 1, h]), ...sn.inward.map(h => [lane - 1, h]),
+      ];
+      for (const [cl, ch] of cands) {
+        const key = cl + "," + ch;
+        if (seen.has(key)) continue;
+        if (cl === laneB && ch === targetHex) return true;
+        seen.add(key);
+        next.push([cl, ch]);
+      }
+    }
+    if (!next.length) return false;
+    frontier = next;
   }
-  const hexA = geom.laneHexLists[laneA][(pA.hexPos || 0) % geom.laneHexLists[laneA].length];
-  const hexB = geom.laneHexLists[laneB][(pB.hexPos || 0) % geom.laneHexLists[laneB].length];
-  return hexDistance(hexA, hexB) <= range;
+  return false;
 }
 // A hex's structural position expressed as (completed legs) + (fraction
 // through the current leg) -- used to sanity-check candidate Slip neighbors
